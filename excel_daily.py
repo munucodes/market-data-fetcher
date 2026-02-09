@@ -23,18 +23,22 @@ def fill_excel_from_db(template_path, output_path, db_file=DB_FILE):
 
     # --- Date list: 1st row, from B column to the right ---
     date_series = template_df.iloc[0, 1:]            # row 0, cols 1+
-    date_strings = date_series.dropna().astype(str)
-    if date_strings.empty:
+    date_values = date_series.dropna()               # DON'T astype(str) here
+
+    if date_values.empty:
         raise ValueError("Template Excel must have at least one date from B1 onwards.")
 
-    # dd/mm/yy or dd/mm/yyyy, day first to avoid US format confusion
-    dates = pd.to_datetime(date_strings, dayfirst=True, errors="coerce").dt.date
-    if dates.isnull().any():
-        raise ValueError("Some dates in the 1st row could not be parsed (date format must be dd/mm/yy or dd/mm/yyyy).")
+    # Handles: real Excel dates, dd/mm/yy, dd/mm/yyyy, ISO, etc.
+    dates = pd.to_datetime(date_values, dayfirst=True, errors="coerce").dt.date
+
+    if pd.isna(dates).any():
+        bad = date_values[pd.isna(pd.to_datetime(date_values, dayfirst=True, errors="coerce"))].head(20)
+        raise ValueError(f"Some dates in the 1st row could not be parsed. Examples: {bad.tolist()}")
 
     dates_list = list(dates)
     start_iso = min(dates_list).isoformat()
     end_iso   = max(dates_list).isoformat()
+
 
     # --- Summary log ---
     print("\n=== Excel Fill Summary ===")
@@ -97,7 +101,7 @@ def fill_excel_from_db(template_path, output_path, db_file=DB_FILE):
     matrix_for_excel = price_matrix.T   # shape: (len(tickers), len(dates_list))
 
     # 4) Copy template and fill from B2 onwards
-    filled = template_df.copy()
+    filled = template_df.copy().astype("object")
     n_tickers = len(tickers)
     n_dates   = len(dates_list)
 
@@ -109,12 +113,12 @@ def fill_excel_from_db(template_path, output_path, db_file=DB_FILE):
         filled.to_excel(writer, header=False, index=False)
 
         # --- OUTPUT EXCEL DATE FORMATTING ---
-    wb = writer.book
-    ws = wb.active  # single sheet
+        wb = writer.book
+        ws = wb.active  # single sheet
 
-    # Dates start at 2nd row (index 1), from B column (index 1)
-    for col in range(1, 1 + len(dates_list)):
-        cell = ws.cell(row=2, column=col+1)  # Excel rows/cols are 1-based
-        cell.number_format = "dd/mm/yyyy"
+        # Dates start at 1st row (index 0), from B column (index 1)
+        for i in range(len(dates_list)):
+            cell = ws.cell(row=1, column= 2 + i)
+            cell.number_format = "dd/mm/yyyy"
 
     print(f"Excel successfully generated for range {start_iso} → {end_iso}")

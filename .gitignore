@@ -15,8 +15,6 @@ baseline/
 .DS_Store
 Thumbs.db
 
-.vscode/*
-!.vscode/
-!.vscode/settings.json
+.vscode/
 
 .idea/

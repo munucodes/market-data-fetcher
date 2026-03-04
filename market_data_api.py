@@ -5,6 +5,9 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
+import truststore
+truststore.inject_into_ssl()
+
 from config import PAGE, API, HEADERS, START_DATE, END_DATE, SLEEP_BETWEEN
 
 def get_all_symbols(max_retries=3, delay_seconds=5):
